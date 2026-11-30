@@ -1,0 +1,29 @@
+.env
+.claude
+.vscode
+
+# Binary & hasil build
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+
+# Binary test & output coverage
+*.test
+*.out
+coverage.html
+
+# Go workspace (artefak lokal, jangan ikut ke-commit)
+go.work
+go.work.sum
+
+# Sampah OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE lain
+.idea/
+*.swp
