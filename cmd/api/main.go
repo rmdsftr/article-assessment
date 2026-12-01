@@ -11,22 +11,22 @@ import (
 	"syscall"
 )
 
-func main(){
-	if err := run(); err != nil{
+func main() {
+	if err := run(); err != nil {
 		log.Fatalf("fatal: %v", err)
 	}
 }
 
 func run() error {
 	cfg, err := config.Load()
-	if err != nil{
+	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	db, err := database.NewPostgres(ctx, cfg.DB)
-	if err != nil{
+	if err != nil {
 		return err
 	}
 	defer db.Close()

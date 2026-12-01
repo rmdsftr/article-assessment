@@ -1,6 +1,7 @@
 .env
 .claude
 .vscode
+.trunk
 
 # Binary & hasil build
 *.exe
