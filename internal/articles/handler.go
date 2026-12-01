@@ -2,6 +2,7 @@ package articles
 
 import (
 	"kumparan/internal/httpx"
+	"kumparan/internal/pagination"
 	"net/http"
 )
 
@@ -31,8 +32,21 @@ func (h *Handler) PostArticle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetArticles(w http.ResponseWriter, r *http.Request) {
-	limit := r.URL.Query().Get("limit")
-	cursor := r.URL.Query().Get("cursor")
+	limit, err := pagination.ParseLimit(r.URL.Query().Get("limit"))
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+
+	var cursor *pagination.Cursor
+	if raw := r.URL.Query().Get("cursor"); raw != "" {
+		c, err := pagination.Decode(raw)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		cursor = &c
+	}
 
 	data, err := h.Svc.FetchArticles(r.Context(), limit, cursor)
 	if err != nil {

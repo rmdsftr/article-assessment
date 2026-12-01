@@ -71,29 +71,31 @@ func (r *Repository) AuthorExists(ctx context.Context, id string) (bool, error) 
 }
 
 func (r *Repository) SelectArticles(ctx context.Context, limit int, cursor *pagination.Cursor) ([]Article, error) {
-	var query string
-	var input []any
+	const columns = `articles.id, articles.author_id, author.name, articles.title, articles.body, articles.created_at, articles.updated_at`
 
-	if cursor == nil {
-		query = `
-		SELECT articles.id, author_id, name, title, body, created_at, updated_at FROM articles
-		JOIN authors AS author ON author.id=articles.author_id
-		ORDER BY created_at DESC, articles.id DESC
-		LIMIT $1
-		`
-		input = append(input, limit+1)
-	} else {
-		query = `
-		SELECT articles.id, author_id, name, title, body, created_at, updated_at FROM articles
-		JOIN authors AS author ON author.id=articles.author_id
-		WHERE (articles.created_at, articles.id) < ($1, $2)
-		ORDER BY created_at DESC, articles.id DESC
-		LIMIT $3
-		`
-		input = append(input, cursor.CreatedAt, cursor.ID, limit+1)
+	const queryFirstPage = `
+	SELECT ` + columns + `
+	FROM articles
+	JOIN authors AS author ON author.id = articles.author_id
+	ORDER BY articles.created_at DESC, articles.id DESC
+	LIMIT $1`
+
+	const queryAfterCursor = `
+	SELECT ` + columns + `
+	FROM articles
+	JOIN authors AS author ON author.id = articles.author_id
+	WHERE (articles.created_at, articles.id) < ($2, $3)
+	ORDER BY articles.created_at DESC, articles.id DESC
+	LIMIT $1`
+
+	query := queryFirstPage
+	args := []any{limit}
+	if cursor != nil {
+		query = queryAfterCursor
+		args = append(args, cursor.CreatedAt, cursor.ID)
 	}
 
-	rows, err := r.DB.QueryContext(ctx, query, input...)
+	rows, err := r.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, &httpx.AppError{
 			Kind:    httpx.KindInternalServer,

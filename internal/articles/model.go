@@ -20,7 +20,7 @@ type Input struct {
 	Body     string `json:"body"`
 }
 
-type ListArticles struct {
+type ArticlePage struct {
 	Articles   []Article `json:"articles"`
 	NextCursor string    `json:"next_cursor"`
 }

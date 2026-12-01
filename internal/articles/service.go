@@ -43,52 +43,20 @@ func (s *Service) AddArticle(ctx context.Context, body Input) (Article, error) {
 	return data, nil
 }
 
-func (s *Service) FetchArticles(ctx context.Context, limit string, cursor string) (ListArticles, error) {
-	lim, err := pagination.ParseLimit(limit)
+func (s *Service) FetchArticles(ctx context.Context, limit int, cursor *pagination.Cursor) (ArticlePage, error) {
+	list, err := s.repo.SelectArticles(ctx, limit+1, cursor)
 	if err != nil {
-		return ListArticles{}, err
+		return ArticlePage{}, err
 	}
 
-	list := []Article{}
-	if cursor != "" {
-		dec, err := pagination.Decode(cursor)
-		if err != nil {
-			return ListArticles{}, err
-		}
-		l, err := s.repo.SelectArticles(ctx, lim, &dec)
-		if err != nil {
-			return ListArticles{}, err
-		}
-		list = append(list, l...)
-
-	} else {
-		l, err := s.repo.SelectArticles(ctx, lim, nil)
-		if err != nil {
-			return ListArticles{}, err
-		}
-		list = append(list, l...)
+	if len(list) <= limit {
+		return ArticlePage{Articles: list}, nil
 	}
 
-	if len(list) > lim {
-		newList := list[:lim]
-		lastID := list[lim-1].ID
-		lastCreated := list[lim-1].CreatedAt
-
-		var cur = pagination.Cursor{
-			ID:        lastID,
-			CreatedAt: lastCreated,
-		}
-		enc := pagination.Encode(cur)
-		var res = ListArticles{
-			Articles:   newList,
-			NextCursor: enc,
-		}
-		return res, nil
-	}
-
-	var res = ListArticles{
-		Articles:   list,
-		NextCursor: "",
-	}
-	return res, nil
+	anchor := list[limit-1]
+	next := pagination.Encode(pagination.Cursor{
+		CreatedAt: anchor.CreatedAt,
+		ID:        anchor.ID,
+	})
+	return ArticlePage{Articles: list[:limit], NextCursor: next}, nil
 }
