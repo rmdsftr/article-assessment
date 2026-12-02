@@ -63,7 +63,12 @@ func (h *Handler) GetArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, err := h.Svc.FetchArticles(r.Context(), limit, before, after)
+	data, err := h.Svc.FetchArticles(r.Context(), ArticleFilter{
+		Limit:  limit,
+		Before: before,
+		After:  after,
+		Search: r.URL.Query().Get("q"),
+	})
 	if err != nil {
 		httpx.WriteError(w, err)
 		return

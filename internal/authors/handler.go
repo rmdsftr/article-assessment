@@ -32,7 +32,7 @@ func (h *Handler) PostAuthor(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetAuthors(w http.ResponseWriter, r *http.Request) {
-	data, err := h.Svc.FetchAuthors(r.Context())
+	data, err := h.Svc.FetchAuthors(r.Context(), r.URL.Query().Get("nama"))
 	if err != nil {
 		httpx.WriteError(w, err)
 		return

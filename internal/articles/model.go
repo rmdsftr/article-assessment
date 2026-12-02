@@ -2,6 +2,7 @@ package articles
 
 import (
 	"kumparan/internal/authors"
+	"kumparan/internal/pagination"
 	"time"
 )
 
@@ -24,4 +25,11 @@ type ArticlePage struct {
 	Articles   []Article `json:"articles"`
 	PrevCursor string    `json:"prev_cursor"`
 	NextCursor string    `json:"next_cursor"`
+}
+
+type ArticleFilter struct {
+	Limit  int
+	Before *pagination.Cursor
+	After  *pagination.Cursor
+	Search string
 }

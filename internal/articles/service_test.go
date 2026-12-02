@@ -13,9 +13,9 @@ import (
 var errDummy = errors.New("db mati")
 
 type fakeRepo struct {
-	limitDiterima int
-	authorIDCek   string
-	insertInput   Input
+	filterDiterima ArticleFilter
+	authorIDCek    string
+	insertInput    Input
 
 	list      []Article
 	ada       bool
@@ -40,8 +40,8 @@ func (f *fakeRepo) AuthorExists(_ context.Context, id string) (bool, error) {
 	return f.ada, nil
 }
 
-func (f *fakeRepo) SelectArticles(_ context.Context, limit int, _ *pagination.Cursor, _ *pagination.Cursor) ([]Article, error) {
-	f.limitDiterima = limit
+func (f *fakeRepo) SelectArticles(_ context.Context, filter ArticleFilter) ([]Article, error) {
+	f.filterDiterima = filter
 	if f.errSelect != nil {
 		return nil, f.errSelect
 	}
@@ -104,13 +104,13 @@ func TestFetchArticles(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.test, func(t *testing.T) {
 			f := &fakeRepo{list: c.list, errSelect: c.errSelect}
-			page, err := NewService(f).FetchArticles(context.Background(), limit, c.before, c.after)
+			page, err := NewService(f).FetchArticles(context.Background(), ArticleFilter{Limit: limit, Before: c.before, After: c.after})
 
 			if !errors.Is(err, c.errTarget) {
 				t.Fatalf("error %v, seharusnya %v", err, c.errTarget)
 			}
-			if f.limitDiterima != limit+1 {
-				t.Errorf("repo diminta %v baris, seharusnya %v", f.limitDiterima, limit+1)
+			if f.filterDiterima.Limit != limit+1 {
+				t.Errorf("repo diminta %v baris, seharusnya %v", f.filterDiterima.Limit, limit+1)
 			}
 			if got := gabungID(page.Articles); got != c.isiTarget {
 				t.Errorf("isi halaman %q, seharusnya %q", got, c.isiTarget)
@@ -177,4 +177,37 @@ func TestAddArticleTrimTidakKonsisten(t *testing.T) {
 	if f.insertInput.AuthorID != " A1 " {
 		t.Errorf("InsertArticle dapat %q, seharusnya %q", f.insertInput.AuthorID, " A1 ")
 	}
+}
+
+func TestFetchArticlesSearch(t *testing.T) {
+	t.Run("keyword-di-trim", func(t *testing.T) {
+		f := &fakeRepo{list: []Article{}}
+		if _, err := NewService(f).FetchArticles(context.Background(), ArticleFilter{Limit: 3, Search: "  titan  "}); err != nil {
+			t.Fatalf("error tidak terduga: %v", err)
+		}
+		if f.filterDiterima.Search != "titan" {
+			t.Errorf("repo dapat keyword %q, seharusnya %q", f.filterDiterima.Search, "titan")
+		}
+	})
+
+	t.Run("spasi-doang-dianggap-kosong", func(t *testing.T) {
+		f := &fakeRepo{list: []Article{}}
+		if _, err := NewService(f).FetchArticles(context.Background(), ArticleFilter{Limit: 3, Search: "   "}); err != nil {
+			t.Fatalf("error tidak terduga: %v", err)
+		}
+		if f.filterDiterima.Search != "" {
+			t.Errorf("repo dapat keyword %q, seharusnya kosong", f.filterDiterima.Search)
+		}
+	})
+
+	t.Run("keyword-kepanjangan", func(t *testing.T) {
+		f := &fakeRepo{list: []Article{}}
+		_, err := NewService(f).FetchArticles(context.Background(), ArticleFilter{Limit: 3, Search: strings.Repeat("a", 101)})
+		if !errors.Is(err, &errSearchLength) {
+			t.Fatalf("error %v, seharusnya %v", err, &errSearchLength)
+		}
+		if f.filterDiterima.Limit != 0 {
+			t.Error("repo seharusnya tidak dipanggil kalau keyword kepanjangan")
+		}
+	})
 }

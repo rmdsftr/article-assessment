@@ -35,3 +35,8 @@ var errQueryCursor = httpx.AppError{
 	Kind:    httpx.KindBadRequest,
 	Message: "Before dan after tidak boleh diisi bersamaan",
 }
+
+var errSearchLength = httpx.AppError{
+	Kind:    httpx.KindBadRequest,
+	Message: "Kata kunci pencarian mencapai batas maksimal (100 karakter)",
+}

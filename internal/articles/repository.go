@@ -3,9 +3,10 @@ package articles
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"kumparan/internal/httpx"
 	"kumparan/internal/id"
-	"kumparan/internal/pagination"
+	"strings"
 )
 
 type Repository struct {
@@ -70,41 +71,46 @@ func (r *Repository) AuthorExists(ctx context.Context, id string) (bool, error) 
 	return found, nil
 }
 
-func (r *Repository) SelectArticles(ctx context.Context, limit int, before *pagination.Cursor, after *pagination.Cursor) ([]Article, error) {
+func buildSelectArticles(f ArticleFilter) (string, []any) {
 	const columns = `articles.id, articles.author_id, author.name, articles.title, articles.body, articles.created_at, articles.updated_at`
 
-	const queryFirstPage = `
+	const base = `
 	SELECT ` + columns + `
 	FROM articles
-	JOIN authors AS author ON author.id = articles.author_id
-	ORDER BY articles.created_at DESC, articles.id DESC
-	LIMIT $1`
+	JOIN authors AS author ON author.id = articles.author_id`
 
-	const queryAfterCursor = `
-	SELECT ` + columns + `
-	FROM articles
-	JOIN authors AS author ON author.id = articles.author_id
-	WHERE (articles.created_at, articles.id) < ($2, $3)
-	ORDER BY articles.created_at DESC, articles.id DESC
-	LIMIT $1`
+	var conds []string
+	var args []any
 
-	const queryBeforeCursor = `
-	SELECT ` + columns + `
-	FROM articles
-	JOIN authors AS author ON author.id = articles.author_id
-	WHERE (articles.created_at, articles.id) > ($2, $3)
-	ORDER BY articles.created_at ASC, articles.id ASC
-	LIMIT $1`
-
-	query := queryFirstPage
-	args := []any{limit}
-	if after != nil {
-		query = queryAfterCursor
-		args = append(args, after.CreatedAt, after.ID)
-	} else if before != nil {
-		query = queryBeforeCursor
-		args = append(args, before.CreatedAt, before.ID)
+	if f.Search != "" {
+		args = append(args, f.Search)
+		n := len(args)
+		conds = append(conds, fmt.Sprintf("(articles.search_vector @@ websearch_to_tsquery('indonesian', $%d) OR articles.search_vector @@ websearch_to_tsquery('english', $%d))", n, n))
 	}
+
+	order := "\n\tORDER BY articles.created_at DESC, articles.id DESC"
+	if f.After != nil {
+		args = append(args, f.After.CreatedAt, f.After.ID)
+		conds = append(conds, fmt.Sprintf("(articles.created_at, articles.id) < ($%d, $%d)", len(args)-1, len(args)))
+	} else if f.Before != nil {
+		args = append(args, f.Before.CreatedAt, f.Before.ID)
+		conds = append(conds, fmt.Sprintf("(articles.created_at, articles.id) > ($%d, $%d)", len(args)-1, len(args)))
+		order = "\n\tORDER BY articles.created_at ASC, articles.id ASC"
+	}
+
+	query := base
+	if len(conds) > 0 {
+		query += "\n\tWHERE " + strings.Join(conds, "\n\t  AND ")
+	}
+
+	args = append(args, f.Limit)
+	query += order + fmt.Sprintf("\n\tLIMIT $%d", len(args))
+
+	return query, args
+}
+
+func (r *Repository) SelectArticles(ctx context.Context, f ArticleFilter) ([]Article, error) {
+	query, args := buildSelectArticles(f)
 
 	rows, err := r.DB.QueryContext(ctx, query, args...)
 	if err != nil {

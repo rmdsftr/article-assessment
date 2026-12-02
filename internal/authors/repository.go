@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"kumparan/internal/httpx"
 	"kumparan/internal/id"
+	"strings"
 )
 
 type Repository struct {
@@ -39,9 +40,33 @@ func (r *Repository) InsertAuthor(ctx context.Context, name string) (Author, err
 	return res, nil
 }
 
-func (r *Repository) SelectAuthors(ctx context.Context) ([]Author, error) {
-	const query = `SELECT id,name FROM authors`
-	rows, err := r.DB.QueryContext(ctx, query)
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, "%", `\%`)
+	s = strings.ReplaceAll(s, "_", `\_`)
+	return s
+}
+
+func (r *Repository) SelectAuthors(ctx context.Context, nama string) ([]Author, error) {
+	const queryAll = `
+	SELECT id, name
+	FROM authors
+	ORDER BY lower(name), id`
+
+	const querySearch = `
+	SELECT id, name
+	FROM authors
+	WHERE lower(name) LIKE lower($1) ESCAPE '\'
+	ORDER BY lower(name), id`
+
+	query := queryAll
+	var args []any
+	if nama != "" {
+		query = querySearch
+		args = append(args, "%"+escapeLike(nama)+"%")
+	}
+
+	rows, err := r.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, &httpx.AppError{
 			Kind:    httpx.KindInternalServer,

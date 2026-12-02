@@ -7,7 +7,7 @@ import (
 
 type repository interface {
 	InsertAuthor(ctx context.Context, name string) (Author, error)
-	SelectAuthors(ctx context.Context) ([]Author, error)
+	SelectAuthors(ctx context.Context, nama string) ([]Author, error)
 }
 
 type Service struct {
@@ -33,8 +33,13 @@ func (s *Service) AddAuthor(ctx context.Context, body Input) (Author, error) {
 	return data, nil
 }
 
-func (s *Service) FetchAuthors(ctx context.Context) ([]Author, error) {
-	data, err := s.repo.SelectAuthors(ctx)
+func (s *Service) FetchAuthors(ctx context.Context, nama string) ([]Author, error) {
+	nama = strings.TrimSpace(nama)
+	if len([]rune(nama)) > 100 {
+		return nil, &errNameSearchLength
+	}
+
+	data, err := s.repo.SelectAuthors(ctx, nama)
 	if err != nil {
 		return nil, err
 	}

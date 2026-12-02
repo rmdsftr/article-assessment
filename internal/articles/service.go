@@ -10,7 +10,7 @@ import (
 type repository interface {
 	InsertArticle(ctx context.Context, body Input) (Article, error)
 	AuthorExists(ctx context.Context, id string) (bool, error)
-	SelectArticles(ctx context.Context, limit int, before *pagination.Cursor, after *pagination.Cursor) ([]Article, error)
+	SelectArticles(ctx context.Context, f ArticleFilter) ([]Article, error)
 }
 
 type Service struct {
@@ -44,8 +44,16 @@ func (s *Service) AddArticle(ctx context.Context, body Input) (Article, error) {
 	return data, nil
 }
 
-func (s *Service) FetchArticles(ctx context.Context, limit int, before *pagination.Cursor, after *pagination.Cursor) (ArticlePage, error) {
-	list, err := s.repo.SelectArticles(ctx, limit+1, before, after)
+func (s *Service) FetchArticles(ctx context.Context, f ArticleFilter) (ArticlePage, error) {
+	f.Search = strings.TrimSpace(f.Search)
+	if len([]rune(f.Search)) > 100 {
+		return ArticlePage{}, &errSearchLength
+	}
+
+	limit := f.Limit
+	f.Limit = limit + 1
+
+	list, err := s.repo.SelectArticles(ctx, f)
 	if err != nil {
 		return ArticlePage{}, err
 	}
@@ -54,7 +62,7 @@ func (s *Service) FetchArticles(ctx context.Context, limit int, before *paginati
 	if hasMore {
 		list = list[:limit]
 	}
-	if before != nil {
+	if f.Before != nil {
 		slices.Reverse(list)
 	}
 
@@ -66,13 +74,13 @@ func (s *Service) FetchArticles(ctx context.Context, limit int, before *paginati
 	first := list[0]
 	last := list[len(list)-1]
 
-	if before != nil || hasMore {
+	if f.Before != nil || hasMore {
 		page.NextCursor = pagination.Encode(pagination.Cursor{
 			CreatedAt: last.CreatedAt,
 			ID:        last.ID,
 		})
 	}
-	if after != nil || (before != nil && hasMore) {
+	if f.After != nil || (f.Before != nil && hasMore) {
 		page.PrevCursor = pagination.Encode(pagination.Cursor{
 			CreatedAt: first.CreatedAt,
 			ID:        first.ID,
