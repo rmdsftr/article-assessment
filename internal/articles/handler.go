@@ -64,14 +64,39 @@ func (h *Handler) GetArticles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data, err := h.Svc.FetchArticles(r.Context(), ArticleFilter{
-		Limit:  limit,
-		Before: before,
-		After:  after,
-		Search: r.URL.Query().Get("q"),
+		Limit:    limit,
+		Before:   before,
+		After:    after,
+		Search:   r.URL.Query().Get("q"),
+		AuthorID: r.URL.Query().Get("author_id"),
 	})
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
 	}
 	httpx.WriteResponse(w, http.StatusOK, "Berhasil mengambil list artikel", data)
+}
+
+func (h *Handler) PatchArticle(w http.ResponseWriter, r *http.Request) {
+	var req UpdateInput
+	if err := httpx.Bind(http.MaxBytesReader(w, r.Body, 1<<20), &req); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+
+	data, err := h.Svc.EditArticle(r.Context(), r.PathValue("id"), req)
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	httpx.WriteResponse(w, http.StatusOK, "Artikel berhasil diubah", data)
+}
+
+func (h *Handler) GetArticle(w http.ResponseWriter, r *http.Request) {
+	data, err := h.Svc.FetchArticle(r.Context(), r.PathValue("id"))
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	httpx.WriteResponse(w, http.StatusOK, "Berhasil mengambil artikel", data)
 }

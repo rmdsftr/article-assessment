@@ -40,3 +40,18 @@ var errSearchLength = httpx.AppError{
 	Kind:    httpx.KindBadRequest,
 	Message: "Kata kunci pencarian mencapai batas maksimal (100 karakter)",
 }
+
+var errArticleNotFound = httpx.AppError{
+	Kind:    httpx.KindNotFound,
+	Message: "Artikel tidak ditemukan",
+}
+
+var errNothingToUpdate = httpx.AppError{
+	Kind:    httpx.KindBadRequest,
+	Message: "Tidak ada field yang diubah",
+}
+
+var errArticleIDRequired = httpx.AppError{
+	Kind:    httpx.KindBadRequest,
+	Message: "ID artikel wajib diisi",
+}

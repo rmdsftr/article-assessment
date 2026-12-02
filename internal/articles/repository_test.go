@@ -32,19 +32,23 @@ func TestBuildSelectArticles(t *testing.T) {
 	}
 
 	cases := []struct {
-		test       string
-		filter     ArticleFilter
-		adaWhere   bool
-		urutan     string
-		jumlahArgs int
-		limitPH    string
+		test          string
+		filter        ArticleFilter
+		adaWhere      bool
+		urutan        string
+		jumlahArgs    int
+		limitPH       string
+		adaAuthorCond bool
 	}{
-		{"tanpa-filter", ArticleFilter{Limit: 5}, false, "ORDER BY articles.created_at DESC, articles.id DESC", 1, "LIMIT $1"},
-		{"search-saja", ArticleFilter{Limit: 5, Search: "titan"}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 2, "LIMIT $2"},
-		{"after-saja", ArticleFilter{Limit: 5, After: cur}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 3, "LIMIT $3"},
-		{"before-saja", ArticleFilter{Limit: 5, Before: cur}, true, "ORDER BY articles.created_at ASC, articles.id ASC", 3, "LIMIT $3"},
-		{"search-plus-after", ArticleFilter{Limit: 5, Search: "titan", After: cur}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 4, "LIMIT $4"},
-		{"search-plus-before", ArticleFilter{Limit: 5, Search: "titan", Before: cur}, true, "ORDER BY articles.created_at ASC, articles.id ASC", 4, "LIMIT $4"},
+		{"tanpa-filter", ArticleFilter{Limit: 5}, false, "ORDER BY articles.created_at DESC, articles.id DESC", 1, "LIMIT $1", false},
+		{"search-saja", ArticleFilter{Limit: 5, Search: "titan"}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 2, "LIMIT $2", false},
+		{"after-saja", ArticleFilter{Limit: 5, After: cur}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 3, "LIMIT $3", false},
+		{"before-saja", ArticleFilter{Limit: 5, Before: cur}, true, "ORDER BY articles.created_at ASC, articles.id ASC", 3, "LIMIT $3", false},
+		{"search-plus-after", ArticleFilter{Limit: 5, Search: "titan", After: cur}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 4, "LIMIT $4", false},
+		{"search-plus-before", ArticleFilter{Limit: 5, Search: "titan", Before: cur}, true, "ORDER BY articles.created_at ASC, articles.id ASC", 4, "LIMIT $4", false},
+		{"author-saja", ArticleFilter{Limit: 5, AuthorID: "A1"}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 2, "LIMIT $2", true},
+		{"author-plus-search", ArticleFilter{Limit: 5, Search: "titan", AuthorID: "A1"}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 3, "LIMIT $3", true},
+		{"author-plus-after", ArticleFilter{Limit: 5, AuthorID: "A1", After: cur}, true, "ORDER BY articles.created_at DESC, articles.id DESC", 4, "LIMIT $4", true},
 	}
 
 	for _, c := range cases {

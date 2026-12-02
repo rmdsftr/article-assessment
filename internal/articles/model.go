@@ -28,8 +28,14 @@ type ArticlePage struct {
 }
 
 type ArticleFilter struct {
-	Limit  int
-	Before *pagination.Cursor
-	After  *pagination.Cursor
-	Search string
+	Limit    int
+	Before   *pagination.Cursor
+	After    *pagination.Cursor
+	Search   string
+	AuthorID string
+}
+
+type UpdateInput struct {
+	Title *string `json:"title"`
+	Body  *string `json:"body"`
 }

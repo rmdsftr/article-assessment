@@ -16,6 +16,8 @@ func Routes(db *sql.DB) http.Handler {
 
 	mux.HandleFunc("POST /articles", articleHandler.PostArticle)
 	mux.HandleFunc("GET /articles", articleHandler.GetArticles)
+	mux.HandleFunc("GET /articles/{id}", articleHandler.GetArticle)
+	mux.HandleFunc("PATCH /articles/{id}", articleHandler.PatchArticle)
 
 	authorRepo := authors.NewRepository(db)
 	authorSvc := authors.NewService(authorRepo)

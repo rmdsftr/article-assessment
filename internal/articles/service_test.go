@@ -3,6 +3,7 @@ package articles
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -16,12 +17,17 @@ type fakeRepo struct {
 	filterDiterima ArticleFilter
 	authorIDCek    string
 	insertInput    Input
+	updateID       string
+	updateInput    UpdateInput
+	selectID       string
 
-	list      []Article
-	ada       bool
-	errCek    error
-	errInsert error
-	errSelect error
+	list          []Article
+	ada           bool
+	errCek        error
+	errInsert     error
+	errSelect     error
+	errUpdate     error
+	errSelectByID error
 }
 
 func (f *fakeRepo) InsertArticle(_ context.Context, body Input) (Article, error) {
@@ -210,4 +216,140 @@ func TestFetchArticlesSearch(t *testing.T) {
 			t.Error("repo seharusnya tidak dipanggil kalau keyword kepanjangan")
 		}
 	})
+}
+
+func (f *fakeRepo) UpdateArticle(_ context.Context, id string, in UpdateInput) (Article, error) {
+	f.updateID = id
+	f.updateInput = in
+	if f.errUpdate != nil {
+		return Article{}, f.errUpdate
+	}
+	return Article{ID: id}, nil
+}
+
+func ptr(s string) *string {
+	return &s
+}
+
+func samaPtr(got, want *string) bool {
+	if got == nil || want == nil {
+		return got == want
+	}
+	return *got == *want
+}
+
+func tampilPtr(p *string) string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("%q", *p)
+}
+
+func TestEditArticle(t *testing.T) {
+	cases := []struct {
+		test        string
+		id          string
+		in          UpdateInput
+		errUpdate   error
+		idTarget    string
+		titleTarget *string
+		bodyTarget  *string
+		errTarget   error
+	}{
+		{"id-kosong", "", UpdateInput{Title: ptr("X")}, nil, "", nil, nil, &errArticleIDRequired},
+		{"id-spasi-doang", "   ", UpdateInput{Title: ptr("X")}, nil, "", nil, nil, &errArticleIDRequired},
+		{"tidak-ada-field", "A1", UpdateInput{}, nil, "", nil, nil, &errNothingToUpdate},
+		{"title-kosong", "A1", UpdateInput{Title: ptr("")}, nil, "", nil, nil, &errTitleRequired},
+		{"title-spasi-doang", "A1", UpdateInput{Title: ptr("   ")}, nil, "", nil, nil, &errTitleRequired},
+		{"title-kepanjangan", "A1", UpdateInput{Title: ptr(strings.Repeat("a", 201))}, nil, "", nil, nil, &errTitleLength},
+		{"body-kosong", "A1", UpdateInput{Body: ptr("")}, nil, "", nil, nil, &errBodyRequired},
+		{"body-kepanjangan", "A1", UpdateInput{Body: ptr(strings.Repeat("a", 50001))}, nil, "", nil, nil, &errBodyLength},
+		{"title-saja", "A1", UpdateInput{Title: ptr("Judul baru")}, nil, "A1", ptr("Judul baru"), nil, nil},
+		{"body-saja", "A1", UpdateInput{Body: ptr("Isi baru")}, nil, "A1", nil, ptr("Isi baru"), nil},
+		{"dua-duanya", "A1", UpdateInput{Title: ptr("Judul"), Body: ptr("Isi")}, nil, "A1", ptr("Judul"), ptr("Isi"), nil},
+		{"title-ada-spasi", "A1", UpdateInput{Title: ptr("  X  ")}, nil, "A1", ptr("X"), nil, nil},
+		{"repo-gagal", "A1", UpdateInput{Title: ptr("X")}, errDummy, "A1", ptr("X"), nil, errDummy},
+	}
+
+	for _, c := range cases {
+		t.Run(c.test, func(t *testing.T) {
+			f := &fakeRepo{errUpdate: c.errUpdate}
+			_, err := NewService(f).EditArticle(context.Background(), c.id, c.in)
+
+			if !errors.Is(err, c.errTarget) {
+				t.Fatalf("error %v, seharusnya %v", err, c.errTarget)
+			}
+			if f.updateID != c.idTarget {
+				t.Errorf("repo dapat id %q, seharusnya %q", f.updateID, c.idTarget)
+			}
+			if !samaPtr(f.updateInput.Title, c.titleTarget) {
+				t.Errorf("repo dapat title %s, seharusnya %s", tampilPtr(f.updateInput.Title), tampilPtr(c.titleTarget))
+			}
+			if !samaPtr(f.updateInput.Body, c.bodyTarget) {
+				t.Errorf("repo dapat body %s, seharusnya %s", tampilPtr(f.updateInput.Body), tampilPtr(c.bodyTarget))
+			}
+		})
+	}
+}
+
+func (f *fakeRepo) SelectArticleByID(_ context.Context, id string) (Article, error) {
+	f.selectID = id
+	if f.errSelectByID != nil {
+		return Article{}, f.errSelectByID
+	}
+	return Article{ID: id}, nil
+}
+
+func TestFetchArticle(t *testing.T) {
+	cases := []struct {
+		test          string
+		id            string
+		errSelectByID error
+		idTarget      string
+		errTarget     error
+	}{
+		{"id-kosong", "", nil, "", &errArticleIDRequired},
+		{"id-spasi-doang", "   ", nil, "", &errArticleIDRequired},
+		{"id-ada-spasi", "  A1  ", nil, "A1", nil},
+		{"berhasil", "A1", nil, "A1", nil},
+		{"repo-gagal", "A1", errDummy, "A1", errDummy},
+	}
+
+	for _, c := range cases {
+		t.Run(c.test, func(t *testing.T) {
+			f := &fakeRepo{errSelectByID: c.errSelectByID}
+			_, err := NewService(f).FetchArticle(context.Background(), c.id)
+
+			if !errors.Is(err, c.errTarget) {
+				t.Fatalf("error %v, seharusnya %v", err, c.errTarget)
+			}
+			if f.selectID != c.idTarget {
+				t.Errorf("repo dapat id %q, seharusnya %q", f.selectID, c.idTarget)
+			}
+		})
+	}
+}
+
+func TestFetchArticlesAuthorID(t *testing.T) {
+	cases := []struct {
+		test   string
+		input  string
+		target string
+	}{
+		{"di-trim", "  A1  ", "A1"},
+		{"spasi-doang-dianggap-kosong", "   ", ""},
+		{"kosong", "", ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.test, func(t *testing.T) {
+			f := &fakeRepo{list: []Article{}}
+			if _, err := NewService(f).FetchArticles(context.Background(), ArticleFilter{Limit: 3, AuthorID: c.input}); err != nil {
+				t.Fatalf("error tidak terduga: %v", err)
+			}
+			if f.filterDiterima.AuthorID != c.target {
+				t.Errorf("repo dapat author_id %q, seharusnya %q", f.filterDiterima.AuthorID, c.target)
+			}
+		})
+	}
 }

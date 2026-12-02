@@ -3,6 +3,7 @@ package articles
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"kumparan/internal/httpx"
 	"kumparan/internal/id"
@@ -71,11 +72,11 @@ func (r *Repository) AuthorExists(ctx context.Context, id string) (bool, error) 
 	return found, nil
 }
 
-func buildSelectArticles(f ArticleFilter) (string, []any) {
-	const columns = `articles.id, articles.author_id, author.name, articles.title, articles.body, articles.created_at, articles.updated_at`
+const articleColumns = `articles.id, articles.author_id, author.name, articles.title, articles.body, articles.created_at, articles.updated_at`
 
+func buildSelectArticles(f ArticleFilter) (string, []any) {
 	const base = `
-	SELECT ` + columns + `
+	SELECT ` + articleColumns + `
 	FROM articles
 	JOIN authors AS author ON author.id = articles.author_id`
 
@@ -86,6 +87,11 @@ func buildSelectArticles(f ArticleFilter) (string, []any) {
 		args = append(args, f.Search)
 		n := len(args)
 		conds = append(conds, fmt.Sprintf("(articles.search_vector @@ websearch_to_tsquery('indonesian', $%d) OR articles.search_vector @@ websearch_to_tsquery('english', $%d))", n, n))
+	}
+
+	if f.AuthorID != "" {
+		args = append(args, f.AuthorID)
+		conds = append(conds, fmt.Sprintf("articles.author_id = $%d", len(args)))
 	}
 
 	order := "\n\tORDER BY articles.created_at DESC, articles.id DESC"
@@ -143,4 +149,57 @@ func (r *Repository) SelectArticles(ctx context.Context, f ArticleFilter) ([]Art
 		}
 	}
 	return list, nil
+}
+
+func (r *Repository) UpdateArticle(ctx context.Context, id string, in UpdateInput) (Article, error) {
+	const query = `
+	WITH updated AS (
+		UPDATE articles
+		SET title = COALESCE($1, title),
+		    body  = COALESCE($2, body)
+		WHERE id = $3
+		RETURNING *
+	)
+	SELECT article.id, article.author_id, author.name,
+	       article.title, article.body, article.created_at, article.updated_at
+	FROM updated AS article
+	JOIN authors AS author ON author.id = article.author_id`
+
+	var data Article
+	err := r.DB.QueryRowContext(ctx, query, in.Title, in.Body, id).
+		Scan(&data.ID, &data.Author.ID, &data.Author.Name, &data.Title, &data.Body, &data.CreatedAt, &data.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Article{}, &errArticleNotFound
+	}
+	if err != nil {
+		return Article{}, &httpx.AppError{
+			Kind:    httpx.KindInternalServer,
+			Message: "Gagal mengubah artikel",
+			Err:     err,
+		}
+	}
+	return data, nil
+}
+
+func (r *Repository) SelectArticleByID(ctx context.Context, id string) (Article, error) {
+	const query = `
+	SELECT ` + articleColumns + `
+	FROM articles
+	JOIN authors AS author ON author.id = articles.author_id
+	WHERE articles.id = $1`
+
+	var data Article
+	err := r.DB.QueryRowContext(ctx, query, id).
+		Scan(&data.ID, &data.Author.ID, &data.Author.Name, &data.Title, &data.Body, &data.CreatedAt, &data.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Article{}, &errArticleNotFound
+	}
+	if err != nil {
+		return Article{}, &httpx.AppError{
+			Kind:    httpx.KindInternalServer,
+			Message: "Gagal mengambil artikel",
+			Err:     err,
+		}
+	}
+	return data, nil
 }

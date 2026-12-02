@@ -11,6 +11,8 @@ type repository interface {
 	InsertArticle(ctx context.Context, body Input) (Article, error)
 	AuthorExists(ctx context.Context, id string) (bool, error)
 	SelectArticles(ctx context.Context, f ArticleFilter) ([]Article, error)
+	UpdateArticle(ctx context.Context, id string, in UpdateInput) (Article, error)
+	SelectArticleByID(ctx context.Context, id string) (Article, error)
 }
 
 type Service struct {
@@ -46,6 +48,7 @@ func (s *Service) AddArticle(ctx context.Context, body Input) (Article, error) {
 
 func (s *Service) FetchArticles(ctx context.Context, f ArticleFilter) (ArticlePage, error) {
 	f.Search = strings.TrimSpace(f.Search)
+	f.AuthorID = strings.TrimSpace(f.AuthorID)
 	if len([]rune(f.Search)) > 100 {
 		return ArticlePage{}, &errSearchLength
 	}
@@ -87,4 +90,43 @@ func (s *Service) FetchArticles(ctx context.Context, f ArticleFilter) (ArticlePa
 		})
 	}
 	return page, nil
+}
+
+func (s *Service) EditArticle(ctx context.Context, id string, in UpdateInput) (Article, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Article{}, &errArticleIDRequired
+	}
+
+	if in.Title != nil {
+		judul := strings.TrimSpace(*in.Title)
+		in.Title = &judul
+	}
+	if in.Body != nil {
+		isi := strings.TrimSpace(*in.Body)
+		in.Body = &isi
+	}
+
+	if err := in.Validate(); err != nil {
+		return Article{}, err
+	}
+
+	data, err := s.repo.UpdateArticle(ctx, id, in)
+	if err != nil {
+		return Article{}, err
+	}
+	return data, nil
+}
+
+func (s *Service) FetchArticle(ctx context.Context, id string) (Article, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Article{}, &errArticleIDRequired
+	}
+
+	data, err := s.repo.SelectArticleByID(ctx, id)
+	if err != nil {
+		return Article{}, err
+	}
+	return data, nil
 }
