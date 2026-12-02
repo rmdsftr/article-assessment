@@ -12,7 +12,7 @@ import (
 
 func New(cfg config.Server, h http.Handler) *http.Server {
 	return &http.Server{
-		Addr:              cfg.Adrr,
+		Addr:              cfg.Addr,
 		Handler:           h,
 		ReadTimeout:       cfg.ReadTimeout,
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,

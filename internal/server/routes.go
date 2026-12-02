@@ -10,6 +10,12 @@ import (
 func Routes(db *sql.DB) http.Handler {
 	mux := http.NewServeMux()
 
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("ok"))
+	})
+
 	articleRepo := articles.NewRepository(db)
 	articleSvc := articles.NewService(articleRepo)
 	articleHandler := articles.NewHandler(articleSvc)

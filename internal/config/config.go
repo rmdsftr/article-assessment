@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -19,7 +20,7 @@ type Config struct {
 }
 
 type Server struct {
-	Adrr string
+	Addr string
 	Mode string
 
 	ReadTimeout       time.Duration
@@ -45,14 +46,14 @@ type DB struct {
 }
 
 func Load() (Config, error) {
-	if err := godotenv.Load(); err != nil {
-		return Config{}, fmt.Errorf("config gagal memuat env, %v", &err)
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Config{}, fmt.Errorf("config gagal memuat env: %w", err)
 	}
 
 	var l loader
 	cfg := Config{
 		Server: Server{
-			Adrr: l.str("SERVER_ADRR", ":8080"),
+			Addr: l.str("SERVER_ADDR", ":8080"),
 			Mode: l.str("SERVER_MODE", "development"),
 
 			ReadTimeout:       l.dur("SERVER_READ_TIMEOUT", 5*time.Second),
