@@ -31,3 +31,7 @@ var errBodyLength = httpx.AppError{
 	Kind:    httpx.KindBadRequest,
 	Message: "Isi artikel mencapai batas maksimal (50.000 karakter)",
 }
+var errQueryCursor = httpx.AppError{
+	Kind:    httpx.KindBadRequest,
+	Message: "Before dan after tidak boleh diisi bersamaan",
+}

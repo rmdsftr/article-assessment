@@ -70,7 +70,7 @@ func (r *Repository) AuthorExists(ctx context.Context, id string) (bool, error) 
 	return found, nil
 }
 
-func (r *Repository) SelectArticles(ctx context.Context, limit int, cursor *pagination.Cursor) ([]Article, error) {
+func (r *Repository) SelectArticles(ctx context.Context, limit int, before *pagination.Cursor, after *pagination.Cursor) ([]Article, error) {
 	const columns = `articles.id, articles.author_id, author.name, articles.title, articles.body, articles.created_at, articles.updated_at`
 
 	const queryFirstPage = `
@@ -88,11 +88,22 @@ func (r *Repository) SelectArticles(ctx context.Context, limit int, cursor *pagi
 	ORDER BY articles.created_at DESC, articles.id DESC
 	LIMIT $1`
 
+	const queryBeforeCursor = `
+	SELECT ` + columns + `
+	FROM articles
+	JOIN authors AS author ON author.id = articles.author_id
+	WHERE (articles.created_at, articles.id) > ($2, $3)
+	ORDER BY articles.created_at ASC, articles.id ASC
+	LIMIT $1`
+
 	query := queryFirstPage
 	args := []any{limit}
-	if cursor != nil {
+	if after != nil {
 		query = queryAfterCursor
-		args = append(args, cursor.CreatedAt, cursor.ID)
+		args = append(args, after.CreatedAt, after.ID)
+	} else if before != nil {
+		query = queryBeforeCursor
+		args = append(args, before.CreatedAt, before.ID)
 	}
 
 	rows, err := r.DB.QueryContext(ctx, query, args...)

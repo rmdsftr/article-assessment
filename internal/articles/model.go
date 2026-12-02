@@ -22,5 +22,6 @@ type Input struct {
 
 type ArticlePage struct {
 	Articles   []Article `json:"articles"`
+	PrevCursor string    `json:"prev_cursor"`
 	NextCursor string    `json:"next_cursor"`
 }

@@ -38,17 +38,32 @@ func (h *Handler) GetArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var cursor *pagination.Cursor
-	if raw := r.URL.Query().Get("cursor"); raw != "" {
+	var before *pagination.Cursor
+	if raw := r.URL.Query().Get("before"); raw != "" {
 		c, err := pagination.Decode(raw)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		cursor = &c
+		before = &c
 	}
 
-	data, err := h.Svc.FetchArticles(r.Context(), limit, cursor)
+	var after *pagination.Cursor
+	if raw := r.URL.Query().Get("after"); raw != "" {
+		c, err := pagination.Decode(raw)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		after = &c
+	}
+
+	if before != nil && after != nil {
+		httpx.WriteError(w, &errQueryCursor)
+		return
+	}
+
+	data, err := h.Svc.FetchArticles(r.Context(), limit, before, after)
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
