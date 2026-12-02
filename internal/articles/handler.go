@@ -64,11 +64,12 @@ func (h *Handler) GetArticles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data, err := h.Svc.FetchArticles(r.Context(), ArticleFilter{
-		Limit:    limit,
-		Before:   before,
-		After:    after,
-		Search:   r.URL.Query().Get("q"),
-		AuthorID: r.URL.Query().Get("author_id"),
+		Limit:      limit,
+		Before:     before,
+		After:      after,
+		Search:     r.URL.Query().Get("q"),
+		AuthorID:   r.URL.Query().Get("author_id"),
+		AuthorName: r.URL.Query().Get("author"),
 	})
 	if err != nil {
 		httpx.WriteError(w, err)

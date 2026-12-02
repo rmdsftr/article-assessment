@@ -353,3 +353,50 @@ func TestFetchArticlesAuthorID(t *testing.T) {
 		})
 	}
 }
+
+func TestFetchArticlesAuthorName(t *testing.T) {
+	cases := []struct {
+		test   string
+		input  string
+		target string
+	}{
+		{"di-trim", "  Kantor Berita  ", "Kantor Berita"},
+		{"spasi-doang-dianggap-kosong", "   ", ""},
+		{"kosong", "", ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.test, func(t *testing.T) {
+			f := &fakeRepo{list: []Article{}}
+			if _, err := NewService(f).FetchArticles(context.Background(), ArticleFilter{Limit: 3, AuthorName: c.input}); err != nil {
+				t.Fatalf("error tidak terduga: %v", err)
+			}
+			if f.filterDiterima.AuthorName != c.target {
+				t.Errorf("repo dapat nama author %q, seharusnya %q", f.filterDiterima.AuthorName, c.target)
+			}
+		})
+	}
+}
+
+func TestEscapeLike(t *testing.T) {
+	cases := []struct {
+		test   string
+		input  string
+		target string
+	}{
+		{"biasa", "kantor", "kantor"},
+		{"persen", "50%", `50\%`},
+		{"underscore", "a_b", `a\_b`},
+		{"backslash", `a\b`, `a\b`},
+		{"campur", `%a_b\c`, `\%a\_b\c`},
+		{"kosong", "", ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.test, func(t *testing.T) {
+			if got := escapeLike(c.input); got != c.target {
+				t.Errorf("escapeLike(%q) = %q, seharusnya %q", c.input, got, c.target)
+			}
+		})
+	}
+}

@@ -1,0 +1,60 @@
+﻿Timing is on.
+Pager usage is off.
+=== A. nama kembar: Kantor Berita Sindikasi (2 author, 1,5 juta artikel) ===
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=656.44..656.49 rows=21 width=711) (actual time=1.943..1.949 rows=21 loops=1)
+   Buffers: shared hit=38 read=58
+   ->  Sort  (cost=656.44..656.70 rows=105 width=711) (actual time=1.942..1.946 rows=21 loops=1)
+         Sort Key: articles.created_at DESC, articles.id DESC
+         Sort Method: quicksort  Memory: 69kB
+         Buffers: shared hit=38 read=58
+         ->  Nested Loop  (cost=203.33..653.61 rows=105 width=711) (actual time=1.171..1.798 rows=42 loops=1)
+               Buffers: shared hit=32 read=58
+               ->  Bitmap Heap Scan on authors author  (cost=202.77..221.36 rows=5 width=50) (actual time=1.027..1.033 rows=2 loops=1)
+                     Recheck Cond: (lower(name) ~~ '%kantor berita sindikasi%'::text)
+                     Heap Blocks: exact=1
+                     Buffers: shared hit=24 read=27
+                     ->  Bitmap Index Scan on idx_authors_name_trgm  (cost=0.00..202.77 rows=5 width=0) (actual time=0.991..0.991 rows=2 loops=1)
+                           Index Cond: (lower(name) ~~ '%kantor berita sindikasi%'::text)
+                           Buffers: shared hit=23 read=27
+               ->  Limit  (cost=0.56..86.24 rows=21 width=698) (actual time=0.104..0.375 rows=21 loops=2)
+                     Buffers: shared hit=8 read=31
+                     ->  Index Scan using idx_articles_author_created on articles  (cost=0.56..408.57 rows=100 width=698) (actual time=0.102..0.371 rows=21 loops=2)
+                           Index Cond: (author_id = author.id)
+                           Buffers: shared hit=8 read=31
+ Planning:
+   Buffers: shared hit=237 read=25
+ Planning Time: 70.202 ms
+ Execution Time: 5.419 ms
+(24 rows)
+
+Time: 92,156 ms
+
+=== B. kasus terberat: ackerman (ribuan author) ===
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=219668.48..219668.54 rows=21 width=711) (actual time=509.101..509.107 rows=21 loops=1)
+   Buffers: shared hit=4259 read=28588
+   ->  Sort  (cost=219668.48..219800.26 rows=52710 width=711) (actual time=509.100..509.104 rows=21 loops=1)
+         Sort Key: articles.created_at DESC, articles.id DESC
+         Sort Method: top-N heapsort  Memory: 54kB
+         Buffers: shared hit=4259 read=28588
+         ->  Nested Loop  (cost=0.56..218247.34 rows=52710 width=711) (actual time=0.134..496.008 rows=26865 loops=1)
+               Buffers: shared hit=4259 read=28588
+               ->  Seq Scan on authors author  (cost=0.00..1257.12 rows=2510 width=50) (actual time=0.023..43.512 rows=1282 loops=1)
+                     Filter: (lower(name) ~~ '%ackerman%'::text)
+                     Rows Removed by Filter: 48726
+                     Buffers: shared hit=1 read=506
+               ->  Limit  (cost=0.56..86.24 rows=21 width=698) (actual time=0.045..0.348 rows=21 loops=1282)
+                     Buffers: shared hit=4258 read=28082
+                     ->  Index Scan using idx_articles_author_created on articles  (cost=0.56..408.57 rows=100 width=698) (actual time=0.044..0.345 rows=21 loops=1282)
+                           Index Cond: (author_id = author.id)
+                           Buffers: shared hit=4258 read=28082
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.279 ms
+ Execution Time: 509.310 ms
+(21 rows)
+
+Time: 510,165 ms

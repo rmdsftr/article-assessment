@@ -74,12 +74,9 @@ func (r *Repository) AuthorExists(ctx context.Context, id string) (bool, error) 
 
 const articleColumns = `articles.id, articles.author_id, author.name, articles.title, articles.body, articles.created_at, articles.updated_at`
 
-func buildSelectArticles(f ArticleFilter) (string, []any) {
-	const base = `
-	SELECT ` + articleColumns + `
-	FROM articles
-	JOIN authors AS author ON author.id = articles.author_id`
+const lateralColumns = `a.id, a.author_id, author.name, a.title, a.body, a.created_at, a.updated_at`
 
+func buildSelectArticles(f ArticleFilter) (string, []any) {
 	var conds []string
 	var args []any
 
@@ -94,25 +91,73 @@ func buildSelectArticles(f ArticleFilter) (string, []any) {
 		conds = append(conds, fmt.Sprintf("articles.author_id = $%d", len(args)))
 	}
 
-	order := "\n\tORDER BY articles.created_at DESC, articles.id DESC"
+	naik := false
 	if f.After != nil {
 		args = append(args, f.After.CreatedAt, f.After.ID)
 		conds = append(conds, fmt.Sprintf("(articles.created_at, articles.id) < ($%d, $%d)", len(args)-1, len(args)))
 	} else if f.Before != nil {
 		args = append(args, f.Before.CreatedAt, f.Before.ID)
 		conds = append(conds, fmt.Sprintf("(articles.created_at, articles.id) > ($%d, $%d)", len(args)-1, len(args)))
-		order = "\n\tORDER BY articles.created_at ASC, articles.id ASC"
+		naik = true
 	}
 
-	query := base
+	if f.AuthorName != "" {
+		args = append(args, "%"+escapeLike(f.AuthorName)+"%")
+		phNama := len(args)
+		args = append(args, f.Limit)
+		return bangunLateral(conds, naik, phNama, len(args)), args
+	}
+
+	args = append(args, f.Limit)
+	return bangunDatar(conds, naik, len(args)), args
+}
+
+func bangunDatar(conds []string, naik bool, phLimit int) string {
+	query := `
+	SELECT ` + articleColumns + `
+	FROM articles
+	JOIN authors AS author ON author.id = articles.author_id`
+
 	if len(conds) > 0 {
 		query += "\n\tWHERE " + strings.Join(conds, "\n\t  AND ")
 	}
 
-	args = append(args, f.Limit)
-	query += order + fmt.Sprintf("\n\tLIMIT $%d", len(args))
+	urut := "\n\tORDER BY articles.created_at DESC, articles.id DESC"
+	if naik {
+		urut = "\n\tORDER BY articles.created_at ASC, articles.id ASC"
+	}
+	return query + urut + fmt.Sprintf("\n\tLIMIT $%d", phLimit)
+}
 
-	return query, args
+func bangunLateral(conds []string, naik bool, phNama, phLimit int) string {
+	dalam := append([]string{"articles.author_id = author.id"}, conds...)
+
+	urutDalam := "ORDER BY articles.created_at DESC, articles.id DESC"
+	urutLuar := "ORDER BY a.created_at DESC, a.id DESC"
+	if naik {
+		urutDalam = "ORDER BY articles.created_at ASC, articles.id ASC"
+		urutLuar = "ORDER BY a.created_at ASC, a.id ASC"
+	}
+
+	return fmt.Sprintf(`
+	SELECT %s
+	FROM authors AS author
+	CROSS JOIN LATERAL (
+		SELECT articles.id, articles.author_id, articles.title, articles.body,
+		       articles.created_at, articles.updated_at
+		FROM articles
+		WHERE %s
+		%s
+		LIMIT $%d
+	) AS a
+	WHERE lower(author.name) LIKE lower($%d) ESCAPE '\'
+	%s
+	LIMIT $%d`,
+		lateralColumns,
+		strings.Join(dalam, "\n\t\t  AND "),
+		urutDalam, phLimit,
+		phNama,
+		urutLuar, phLimit)
 }
 
 func (r *Repository) SelectArticles(ctx context.Context, f ArticleFilter) ([]Article, error) {
@@ -202,4 +247,11 @@ func (r *Repository) SelectArticleByID(ctx context.Context, id string) (Article,
 		}
 	}
 	return data, nil
+}
+
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\`)
+	s = strings.ReplaceAll(s, "%", `\%`)
+	s = strings.ReplaceAll(s, "_", `\_`)
+	return s
 }

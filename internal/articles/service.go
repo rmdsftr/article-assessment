@@ -49,6 +49,7 @@ func (s *Service) AddArticle(ctx context.Context, body Input) (Article, error) {
 func (s *Service) FetchArticles(ctx context.Context, f ArticleFilter) (ArticlePage, error) {
 	f.Search = strings.TrimSpace(f.Search)
 	f.AuthorID = strings.TrimSpace(f.AuthorID)
+	f.AuthorName = strings.TrimSpace(f.AuthorName)
 	if len([]rune(f.Search)) > 100 {
 		return ArticlePage{}, &errSearchLength
 	}
